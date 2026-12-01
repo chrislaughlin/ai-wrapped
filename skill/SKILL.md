@@ -1,0 +1,46 @@
+---
+name: ai-wrapped
+description: Build a shareable AI Wrapped from this machine's local OpenCode, Codex, Cursor, and Claude Code sessions. Use when the user wants their year in agents, a wrapped link, or a recap of sessions, models, skills, and tools.
+---
+
+# AI Wrapped
+
+Build a year-in-review link from local session stores. The script counts. You write three lines of voice. The page renders the link. Prompt text, file contents, and secrets never go in the file or the URL.
+
+The aggregator is `aggregate.mjs` in this skill directory. It needs Node 22 or newer. Do not tally sessions yourself, and do not open `auth.json`, credential databases, OAuth tokens, or `.env` files.
+
+## Steps
+
+1. Run the aggregator for the calendar year the user asked for. Omit `--year` to use the current year. Run it from this skill directory:
+
+```bash
+node aggregate.mjs --year 2026
+```
+
+This writes `wrapped.json` here. If a harness store is missing or its schema has moved, that harness is skipped and the others still count.
+
+2. Open `wrapped.json`. Edit only these three strings. Leave every number and list alone.
+
+- `voice.title` — at most 40 characters. A name for their year.
+- `voice.roast` — at most 140 characters. One sentence, specific to the numbers in the file.
+- `voice.badge` — at most 24 characters. A short label for the closing poster.
+
+Write from the stats in the file. Do not read transcripts to invent the lines. If a list is missing, it was empty. Do not print prompt text, paths, or secrets in the voice lines.
+
+3. Encode and show the URL:
+
+```bash
+node aggregate.mjs encode
+```
+
+`BASE_URL` comes from `config.json` (`baseUrl`), then `WRAPPED_BASE_URL`, then `--base-url`. Give the printed URL to the user. It looks like `http://localhost:5173/results#...`. The hash is the whole Wrapped. The host only receives `/results`.
+
+## What the counts include
+
+- OpenCode sessions, models, tokens, tools, skill names, project basenames, and line counts.
+- Codex rollouts, including zstd files: model, tokens, tool names, skill names, and the working-directory basename.
+- Cursor composer sessions (model, mode, line counts) plus tool and skill names counted from bubble transcripts. Transcript text is discarded while reading.
+- Claude Code `~/.claude/projects` transcripts when they exist.
+- File extensions from Cursor's code-tracking database.
+
+Gemini and Copilot are out of scope.
