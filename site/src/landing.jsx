@@ -31,8 +31,8 @@ export function Landing() {
         <ol>
           <li>
             <span className="step-no">1. Install the skill</span>
-            <span>From a checkout of this repo, into the harness you will run it from.</span>
-            <code className="command">npx skills add .</code>
+            <span>Into the harness you will run it from.</span>
+            <code className="command">npx skills add chrislaughlin/ai-wrapped</code>
           </li>
           <li>
             <span className="step-no">2. Ask the agent</span>
