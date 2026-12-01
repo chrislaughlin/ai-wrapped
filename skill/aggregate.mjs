@@ -58,9 +58,9 @@ function resolveBaseUrl(argv) {
     const config = JSON.parse(fs.readFileSync(path.join(skillDir, "config.json"), "utf8"))
     if (config.baseUrl) return config.baseUrl
   } catch {
-    // Fall through to the dev default.
+    // Fall through to the published site.
   }
-  return "http://localhost:5173"
+  return "https://ai-wrapped-psi.vercel.app"
 }
 
 function resolvePaths(argv) {

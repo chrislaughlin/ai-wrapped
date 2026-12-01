@@ -33,7 +33,7 @@ Write from the stats in the file. Do not read transcripts to invent the lines. I
 node aggregate.mjs encode
 ```
 
-`BASE_URL` comes from `config.json` (`baseUrl`), then `WRAPPED_BASE_URL`, then `--base-url`. Give the printed URL to the user. It looks like `http://localhost:5173/results#...`. The hash is the whole Wrapped. The host only receives `/results`.
+`BASE_URL` comes from `config.json` (`baseUrl`), then `WRAPPED_BASE_URL`, then `--base-url`. Give the printed URL to the user. It looks like `https://ai-wrapped-psi.vercel.app/results#...`. The hash is the whole Wrapped. The host only receives `/results`.
 
 ## What the counts include
 
