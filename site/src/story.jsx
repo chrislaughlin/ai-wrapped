@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { Backdrop } from "./backdrops.jsx"
+import { bindCardMotion } from "./card-motion.js"
 import CursorIcon from "@lobehub/icons/es/Cursor/components/Mono.mjs"
 import GrokIcon from "@lobehub/icons/es/Grok/components/Mono.mjs"
 import ClaudeIcon from "@lobehub/icons/es/Claude/components/Color.mjs"
@@ -23,8 +25,11 @@ export function Story({ payload, sample = false, interactive = true, startAt = 0
   const [index, setIndex] = useState(Math.min(startAt, slides.length - 1))
   const [copied, setCopied] = useState(false)
   const [shareFailed, setShareFailed] = useState(false)
+  const cardRef = useRef(null)
   const slide = slides[index]
   const tone = toneFor(slide, index)
+
+  useEffect(() => bindCardMotion(cardRef), [index])
 
   useEffect(() => {
     if (!interactive) return undefined
@@ -67,7 +72,7 @@ export function Story({ payload, sample = false, interactive = true, startAt = 0
       onTouchStart={interactive ? rememberTouch : undefined}
       onTouchEnd={interactive ? (event) => swipe(event, go, index) : undefined}
     >
-      <article className="card" data-tone={tone} data-kind={slide.kind} data-list={slide.list || ""} key={interactive ? index : startAt}>
+      <article ref={cardRef} className="card" data-tone={tone} data-kind={slide.kind} data-list={slide.list || ""} key={interactive ? index : startAt}>
         <Shapes kind={slide.kind} list={slide.list} payload={payload} />
         <div className="chrome">
           <div className="ticks" role="tablist" aria-label="Story progress">
@@ -118,16 +123,16 @@ function Slide({ payload, slide, copied, shareFailed, onShare, interactive }) {
   if (slide.kind === "empty") {
     return (
       <>
-        <h1 className="headline">No sessions in {payload.year}</h1>
-        <p className="deck">The harnesses this skill reads had nothing in that year.</p>
+        <h1 className="headline enter">No sessions in {payload.year}</h1>
+        <p className="deck enter">The harnesses this skill reads had nothing in that year.</p>
       </>
     )
   }
   if (slide.kind === "title") {
     return (
       <>
-        <h1 className="display">{payload.voice?.title || "Your year in agents"}</h1>
-        {payload.voice?.roast ? <p className="deck">{payload.voice.roast}</p> : null}
+        <h1 className="display enter">{payload.voice?.title || "Your year in agents"}</h1>
+        {payload.voice?.roast ? <p className="deck enter">{payload.voice.roast}</p> : null}
       </>
     )
   }
@@ -139,16 +144,16 @@ function Slide({ payload, slide, copied, shareFailed, onShare, interactive }) {
     if (size.words) rows.push([formatNumber(size.words.median), "words you wrote"])
     return (
       <>
-        <h1 className="headline">A typical session</h1>
+        <h1 className="headline enter">A typical session</h1>
         <ul className="size-stats">
           {rows.map(([value, label]) => (
-            <li key={label}>
+            <li className="enter" key={label}>
               <strong>{value}</strong>
               <span>{label}</span>
             </li>
           ))}
         </ul>
-        {size.duration ? <p className="deck">The longest ran {formatDuration(size.duration.max)}.</p> : null}
+        {size.duration ? <p className="deck enter">The longest ran {formatDuration(size.duration.max)}.</p> : null}
       </>
     )
   }
@@ -156,9 +161,9 @@ function Slide({ payload, slide, copied, shareFailed, onShare, interactive }) {
     const prompts = payload.sessionSize.prompts
     return (
       <>
-        <p className="display">{formatNumber(prompts.median)}</p>
-        <h1 className="headline">prompts in a typical session</h1>
-        <p className="deck">
+        <p className="display enter">{formatNumber(prompts.median)}</p>
+        <h1 className="headline enter">prompts in a typical session</h1>
+        <p className="deck enter">
           {formatNumber(prompts.total)} prompts across {formatNumber(prompts.sessions)} sessions.
           {prompts.max > 0 ? ` The longest thread took ${formatNumber(prompts.max)}.` : ""}
         </p>
@@ -169,18 +174,18 @@ function Slide({ payload, slide, copied, shareFailed, onShare, interactive }) {
   if (slide.kind === "sessions") {
     return (
       <>
-        <p className="display">{formatNumber(payload.sessions)}</p>
-        <h1 className="headline">sessions this year</h1>
-        <p className="deck">{formatNumber(payload.activeDays)} active days<br />{formatNumber(payload.longestStreak)}-day streak</p>
+        <p className="display enter">{formatNumber(payload.sessions)}</p>
+        <h1 className="headline enter">sessions this year</h1>
+        <p className="deck enter">{formatNumber(payload.activeDays)} active days<br />{formatNumber(payload.longestStreak)}-day streak</p>
       </>
     )
   }
   if (slide.kind === "busiest") {
     return (
       <>
-        <h1 className="headline">Your biggest day was {formatDay(payload.busiestDay.date)}</h1>
-        <p className="display">{formatNumber(payload.busiestDay.sessions)}</p>
-        <p className="deck">
+        <h1 className="headline enter">Your biggest day was {formatDay(payload.busiestDay.date)}</h1>
+        <p className="display enter">{formatNumber(payload.busiestDay.sessions)}</p>
+        <p className="deck enter">
           sessions that day.
           {payload.busiestWeekday != null ? ` ${weekdayName(payload.busiestWeekday)} is when you show up most.` : ""}
         </p>
@@ -192,8 +197,8 @@ function Slide({ payload, slide, copied, shareFailed, onShare, interactive }) {
     return (
       <>
         <YearCalendar months={payload.months} peak={peak} />
-        <h1 className="headline">{monthName(peak)} was the peak</h1>
-        {payload.peakHour != null ? <p className="deck">You usually show up at {formatHour(payload.peakHour)}.</p> : null}
+        <h1 className="headline enter">{monthName(peak)} was the peak</h1>
+        {payload.peakHour != null ? <p className="deck enter">You usually show up at {formatHour(payload.peakHour)}.</p> : null}
       </>
     )
   }
@@ -203,12 +208,12 @@ function Slide({ payload, slide, copied, shareFailed, onShare, interactive }) {
     const unit = rankUnit(slide.list)
     return (
       <>
-        <h1 className="headline">{slide.title}</h1>
+        <h1 className="headline enter">{slide.title}</h1>
         <div className="rank-block">
-          {unit ? <p className="rank-unit">{unit}</p> : null}
+          {unit ? <p className="rank-unit enter">{unit}</p> : null}
           <ol className="ranks">
             {items.map((item, i) => (
-              <li key={`${item.name}-${i}`} className={marked ? "has-mark" : ""}>
+              <li key={`${item.name}-${i}`} className={marked ? "has-mark enter" : "enter"}>
                 <span className="rank">#{i + 1}</span>
                 {marked ? <RankMark list={slide.list} name={item.name} /> : null}
                 <span className="rank-name">{itemLabel(slide.list, item)}</span>
@@ -234,9 +239,9 @@ function Slide({ payload, slide, copied, shareFailed, onShare, interactive }) {
           ))}
         </div>
         <div className="token-copy">
-          <p className="display compact">{formatNumber(total)}</p>
-          <h1 className="headline">tokens through the models</h1>
-          <p className="deck">{formatNumber(payload.tokensIn)} in. {formatNumber(payload.tokensOut)} out.</p>
+          <p className="display compact enter">{formatNumber(total)}</p>
+          <h1 className="headline enter">tokens through the models</h1>
+          <p className="deck enter">{formatNumber(payload.tokensIn)} in. {formatNumber(payload.tokensOut)} out.</p>
         </div>
       </div>
     )
@@ -246,15 +251,15 @@ function Slide({ payload, slide, copied, shareFailed, onShare, interactive }) {
     return (
       <>
         <div className="poster-top">
-          <p className="year-rail">{payload.year}</p>
+          <p className="year-rail enter-fade">{payload.year}</p>
           <div>
-            <h1 className="headline badge">{payload.voice?.badge || "Your year"}</h1>
+            <h1 className="headline badge enter">{payload.voice?.badge || "Your year"}</h1>
             <div className="columns">
               {columns.map((column) => (
                 <div key={column.label}>
-                  <p className="col-label">{column.label}</p>
+                  <p className="col-label enter">{column.label}</p>
                   {column.items.map((item, i) => (
-                    <p className="col-item" key={`${column.label}-${item.name}`}>
+                    <p className="col-item enter" key={`${column.label}-${item.name}`}>
                       <span>{i + 1}</span>
                       <span>{itemLabel(column.list, item)}</span>
                     </p>
@@ -265,16 +270,16 @@ function Slide({ payload, slide, copied, shareFailed, onShare, interactive }) {
           </div>
         </div>
         <div className="poster-stats">
-          <p><span>Sessions</span><strong>{formatNumber(payload.sessions)}</strong></p>
-          <p><span>Lines added</span><strong>{formatNumber(payload.linesAdded)}</strong></p>
+          <p className="enter"><span>Sessions</span><strong>{formatNumber(payload.sessions)}</strong></p>
+          <p className="enter"><span>Lines added</span><strong>{formatNumber(payload.linesAdded)}</strong></p>
         </div>
       </>
     )
   }
   return (
     <>
-      <h1 className="display">{payload.voice?.badge || "Share this story"}</h1>
-      <p className="deck">The link carries the stats, not your prompts.</p>
+      <h1 className="display enter">{payload.voice?.badge || "Share this story"}</h1>
+      <p className="deck enter">The link carries the stats, not your prompts.</p>
       <ShareButton interactive={interactive} copied={copied} onShare={onShare} />
       {shareFailed ? <ShareFallback /> : null}
     </>
@@ -287,7 +292,7 @@ function PromptBars({ buckets = [] }) {
   return (
     <ol className="prompt-bars" aria-label="Sessions by how many times you prompted">
       {PROMPT_LABELS.map((label, index) => (
-        <li key={label}>
+        <li className="enter" key={label}>
           <span className="bar-track">
             <span className="bar" style={{ height: counts[index] ? `${Math.max((counts[index] / max) * 100, 8)}%` : "0%" }} />
           </span>
@@ -300,9 +305,9 @@ function PromptBars({ buckets = [] }) {
 }
 
 function ShareButton({ interactive, copied, onShare }) {
-  if (!interactive) return <span className="share-pill">Share this story</span>
+  if (!interactive) return <span className="share-pill enter">Share this story</span>
   return (
-    <button className="share-pill" type="button" onClick={onShare}>
+    <button className="share-pill enter" type="button" onClick={onShare}>
       <UploadIcon />
       {copied ? "Copied" : "Share this story"}
     </button>
@@ -319,7 +324,7 @@ function YearCalendar({ months = [], peak }) {
   return (
     <ol className="year-cal" aria-label={`Year calendar, ${monthName(peak)} highlighted`}>
       {months.map((count, i) => (
-        <li key={monthName(i)} className={i === peak ? "peak" : count === 0 ? "is-empty" : ""}>
+        <li key={monthName(i)} className={[i === peak ? "peak" : count === 0 ? "is-empty" : "", "enter"].filter(Boolean).join(" ")}>
           {monthName(i).slice(0, 3)}
         </li>
       ))}
@@ -362,18 +367,18 @@ function YearTimeline({ months = [] }) {
   return (
     <svg className="timeline" viewBox={`0 0 64 ${height}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
       {segments.map(([y1, y2], index) => (
-        <line key={`spine-${index}`} className="timeline-spine" x1={cx} y1={y1} x2={cx} y2={y2} />
+        <line key={`spine-${index}`} className="timeline-spine draw" pathLength="1" strokeDasharray="1" strokeDashoffset="1" x1={cx} y1={y1} x2={cx} y2={y2} />
       ))}
       {nodes.map((node) => (
         node.hot ? (
-          <g key={monthName(node.index)}>
+          <g className="pop" key={monthName(node.index)}>
             <circle className="timeline-halo" cx={cx} cy={node.y} r={node.halo} />
-            <circle className="timeline-peak" cx={cx} cy={node.y} r={node.disc} />
+            <circle className="timeline-peak beat" cx={cx} cy={node.y} r={node.disc} />
           </g>
         ) : (
           <circle
             key={monthName(node.index)}
-            className={node.empty ? "timeline-node is-empty" : "timeline-node"}
+            className={node.empty ? "timeline-node is-empty pop" : "timeline-node pop"}
             cx={cx}
             cy={node.y}
             r={node.radius}
@@ -393,6 +398,7 @@ function ModelField({ models = [] }) {
         const radius = 18 + (item.count / max) * 40
         return (
           <circle
+            className="pop"
             key={`${item.name}-${i}`}
             cx={72 + i * 36}
             cy={96 - (item.count / max) * 36}
@@ -454,40 +460,76 @@ function LanguageMark({ name }) {
   )
 }
 
+function sceneryFor(kind, list) {
+  if (kind === "size") return "size"
+  if (kind === "prompts") return "prompts"
+  if (kind === "months") return "months"
+  if (kind === "tokens") return "tokens"
+  if (kind === "ranks" && list && list !== "models") return list
+  return ""
+}
+
 function Shapes({ kind, list, payload }) {
-  if (kind === "poster") return <div className="shapes"><div className="dots" /></div>
+  if (kind === "poster") {
+    return (
+      <div className="shapes" aria-hidden="true">
+        <div className="art-in">
+          <div className="dots"><div className="dots-drift" /></div>
+        </div>
+      </div>
+    )
+  }
   if (kind === "sessions") {
     return (
       <div className="shapes" aria-hidden="true">
-        <YearTimeline months={payload.months} />
+        <div className="art-in">
+          <YearTimeline months={payload.months} />
+        </div>
       </div>
     )
   }
   if (kind === "ranks" && list === "models") {
     return (
       <div className="shapes" aria-hidden="true">
-        <ModelField models={payload.models} />
+        <div className="art-in">
+          <ModelField models={payload.models} />
+        </div>
       </div>
     )
   }
-  if (kind === "months" || kind === "tokens" || kind === "ranks" || kind === "size" || kind === "prompts") return null
+  const scenery = sceneryFor(kind, list)
+  if (scenery) {
+    return (
+      <div className="shapes" aria-hidden="true">
+        <div className="art-in">
+          <Backdrop motion={scenery} />
+        </div>
+      </div>
+    )
+  }
   if (kind === "title" || kind === "busiest" || kind === "share" || kind === "empty") {
     return (
       <div className="shapes" aria-hidden="true">
-        <svg className="ribbon" viewBox="0 0 400 260">
-          <path d="M-30 48C70 10 130 130 210 86c78-42 108 48 220 8v72c-96 48-150-28-214 18-78 56-150-20-246 18Z" fill="#ff2f6a" />
-          <path d="M-20 132c86-36 150 70 236 18 70-42 110 36 194-4v58c-78 42-140-20-204 22-78 50-140-8-226 16Z" fill="#ff5a36" />
-        </svg>
+        <div className="art-in">
+          <svg className="ribbon" viewBox="0 0 400 260">
+            <g className="drift">
+              <path d="M-30 48C70 10 130 130 210 86c78-42 108 48 220 8v72c-96 48-150-28-214 18-78 56-150-20-246 18Z" fill="#ff2f6a" />
+              <path d="M-20 132c86-36 150 70 236 18 70-42 110 36 194-4v58c-78 42-140-20-204 22-78 50-140-8-226 16Z" fill="#ff5a36" />
+            </g>
+          </svg>
+        </div>
       </div>
     )
   }
   return (
     <div className="shapes" aria-hidden="true">
-      <svg className="stairs" viewBox="0 0 220 150">
-        {[0, 1, 2, 3, 4].map((step) => (
-          <rect key={step} x={step * 32} y={118 - step * 22} width="78" height="16" rx="2" fill={step % 2 ? "#ff2f6a" : "#09090b"} opacity={step % 2 ? 1 : 0.9} />
-        ))}
-      </svg>
+      <div className="art-in">
+        <svg className="stairs" viewBox="0 0 220 150">
+          {[0, 1, 2, 3, 4].map((step) => (
+            <rect key={step} x={step * 32} y={118 - step * 22} width="78" height="16" rx="2" fill={step % 2 ? "#ff2f6a" : "#09090b"} opacity={step % 2 ? 1 : 0.9} />
+          ))}
+        </svg>
+      </div>
     </div>
   )
 }
