@@ -1,8 +1,20 @@
 import { useEffect, useState } from "react"
+import CursorIcon from "@lobehub/icons/es/Cursor/components/Mono.mjs"
+import ClaudeIcon from "@lobehub/icons/es/Claude/components/Color.mjs"
+import CodexIcon from "@lobehub/icons/es/Codex/components/Color.mjs"
+import OpenCodeIcon from "@lobehub/icons/es/OpenCode/components/Mono.mjs"
 import { formatDay, formatHour, formatNumber, itemLabel, monthName, peakMonth, weekdayName } from "./format.js"
 import { posterColumns, slidesFor } from "../../shared/wrapped.mjs"
+import { fileTypeIcon } from "./file-types.js"
 
 const RANK_TONES = ["mint", "yellow", "lavender", "coral"]
+
+function rankUnit(list) {
+  if (list === "harnesses" || list === "models" || list === "projects") return "sessions"
+  if (list === "skills" || list === "tools") return "uses"
+  if (list === "extensions") return "files tracked"
+  return ""
+}
 
 export function Story({ payload, sample = false, interactive = true, startAt = 0 }) {
   const slides = slidesFor(payload)
@@ -53,8 +65,8 @@ export function Story({ payload, sample = false, interactive = true, startAt = 0
       onTouchStart={interactive ? rememberTouch : undefined}
       onTouchEnd={interactive ? (event) => swipe(event, go, index) : undefined}
     >
-      <article className="card" data-tone={tone} key={interactive ? index : startAt}>
-        <Shapes kind={slide.kind} />
+      <article className="card" data-tone={tone} data-kind={slide.kind} data-list={slide.list || ""} key={interactive ? index : startAt}>
+        <Shapes kind={slide.kind} list={slide.list} payload={payload} />
         <div className="chrome">
           <div className="ticks" role="tablist" aria-label="Story progress">
             {slides.map((item, i) => (
@@ -142,7 +154,7 @@ function Slide({ payload, slide, copied, shareFailed, onShare, interactive }) {
     const peak = peakMonth(payload.months)
     return (
       <>
-        <MonthRing months={payload.months} peak={peak} />
+        <YearCalendar months={payload.months} peak={peak} />
         <h1 className="headline">{monthName(peak)} was the peak</h1>
         {payload.peakHour != null ? <p className="deck">You usually show up at {formatHour(payload.peakHour)}.</p> : null}
       </>
@@ -150,28 +162,46 @@ function Slide({ payload, slide, copied, shareFailed, onShare, interactive }) {
   }
   if (slide.kind === "ranks") {
     const items = payload[slide.list] || []
+    const marked = slide.list === "harnesses" || slide.list === "extensions"
+    const unit = rankUnit(slide.list)
     return (
       <>
         <h1 className="headline">{slide.title}</h1>
-        <ol className="ranks">
-          {items.map((item, i) => (
-            <li key={`${item.name}-${i}`}>
-              <span className="rank">#{i + 1}</span>
-              <span className="rank-name">{itemLabel(slide.list, item)}</span>
-              <span className="rank-count">{formatNumber(item.count)}</span>
-            </li>
-          ))}
-        </ol>
+        <div className="rank-block">
+          {unit ? <p className="rank-unit">{unit}</p> : null}
+          <ol className="ranks">
+            {items.map((item, i) => (
+              <li key={`${item.name}-${i}`} className={marked ? "has-mark" : ""}>
+                <span className="rank">#{i + 1}</span>
+                {marked ? <RankMark list={slide.list} name={item.name} /> : null}
+                <span className="rank-name">{itemLabel(slide.list, item)}</span>
+                <span className="rank-count">
+                  {formatNumber(item.count)}
+                  {unit ? <span className="sr-only"> {unit}</span> : null}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
       </>
     )
   }
   if (slide.kind === "tokens") {
+    const total = (payload.tokensIn || 0) + (payload.tokensOut || 0)
     return (
-      <>
-        <p className="display compact">{formatNumber((payload.tokensIn || 0) + (payload.tokensOut || 0))}</p>
-        <h1 className="headline">tokens through the models</h1>
-        <p className="deck">{formatNumber(payload.tokensIn)} in. {formatNumber(payload.tokensOut)} out.</p>
-      </>
+      <div className="token-stage">
+        <div className="token-bar" aria-hidden="true" />
+        <div className="token-shards" aria-hidden="true">
+          {TOKEN_SHARDS.map((shard) => (
+            <span key={shard.id} style={{ "--x": shard.x, "--y": shard.y, "--delay": shard.delay }} />
+          ))}
+        </div>
+        <div className="token-copy">
+          <p className="display compact">{formatNumber(total)}</p>
+          <h1 className="headline">tokens through the models</h1>
+          <p className="deck">{formatNumber(payload.tokensIn)} in. {formatNumber(payload.tokensOut)} out.</p>
+        </div>
+      </div>
     )
   }
   if (slide.kind === "poster") {
@@ -230,41 +260,160 @@ function ShareFallback() {
   )
 }
 
-function MonthRing({ months, peak }) {
-  const radius = 78
-  const circumference = 2 * Math.PI * radius
+function YearCalendar({ months = [], peak }) {
   return (
-    <div className="ring-wrap">
-      <svg viewBox="0 0 220 220" role="img" aria-label={`Sessions by month, peak in ${monthName(peak)}`}>
-        {months.map((count, i) => {
-          const slice = circumference / 12
-          const dash = slice * 0.78
-          const hot = i === peak && count > 0
-          return (
-            <circle
-              key={monthName(i)}
-              cx="110"
-              cy="110"
-              r={radius}
-              fill="none"
-              stroke={hot ? "#ff2f6a" : "currentColor"}
-              strokeWidth={hot ? 22 : 14}
-              strokeLinecap="round"
-              strokeDasharray={`${dash} ${circumference - dash}`}
-              transform={`rotate(${i * 30 - 90} 110 110)`}
-              opacity={count === 0 ? 0.28 : 1}
-            />
-          )
-        })}
-        <text className="ring-label" x="110" y="106" textAnchor="middle">{monthName(peak).slice(0, 3)}</text>
-        <text className="ring-label" x="110" y="128" textAnchor="middle">peak</text>
-      </svg>
-    </div>
+    <ol className="year-cal" aria-label={`Year calendar, ${monthName(peak)} highlighted`}>
+      {months.map((count, i) => (
+        <li key={monthName(i)} className={i === peak ? "peak" : count === 0 ? "is-empty" : ""}>
+          {monthName(i).slice(0, 3)}
+        </li>
+      ))}
+    </ol>
   )
 }
 
-function Shapes({ kind }) {
+function YearTimeline({ months = [] }) {
+  const series = months.length === 12 ? months : Array(12).fill(0)
+  const max = Math.max(...series, 1)
+  const peak = peakMonth(series)
+  const cx = 32
+  const step = 48
+  const air = 3.6
+  const tail = 12
+  const ring = 1.1
+  const draft = series.map((count, index) => {
+    const hot = index === peak && count > 0
+    if (hot) {
+      const disc = 15.6
+      const halo = 20
+      return { index, hot, empty: false, disc, halo, edge: halo + ring }
+    }
+    const radius = count > 0 ? 12.4 + (count / max) * 2.8 : 7.2
+    return { index, hot: false, empty: count <= 0, radius, edge: radius + ring }
+  })
+  const origin = draft[0].edge + air + tail + 2
+  const nodes = draft.map((node, index) => ({ ...node, y: origin + index * step }))
+  const first = nodes[0]
+  const last = nodes[nodes.length - 1]
+  const segments = [[first.y - first.edge - air - tail, first.y - first.edge - air]]
+  for (let index = 0; index < nodes.length - 1; index += 1) {
+    const from = nodes[index].y + nodes[index].edge + air
+    const to = nodes[index + 1].y - nodes[index + 1].edge - air
+    if (to > from) segments.push([from, to])
+  }
+  segments.push([last.y + last.edge + air, last.y + last.edge + air + tail])
+  const height = last.y + last.edge + air + tail + 2
+
+  return (
+    <svg className="timeline" viewBox={`0 0 64 ${height}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      {segments.map(([y1, y2], index) => (
+        <line key={`spine-${index}`} className="timeline-spine" x1={cx} y1={y1} x2={cx} y2={y2} />
+      ))}
+      {nodes.map((node) => (
+        node.hot ? (
+          <g key={monthName(node.index)}>
+            <circle className="timeline-halo" cx={cx} cy={node.y} r={node.halo} />
+            <circle className="timeline-peak" cx={cx} cy={node.y} r={node.disc} />
+          </g>
+        ) : (
+          <circle
+            key={monthName(node.index)}
+            className={node.empty ? "timeline-node is-empty" : "timeline-node"}
+            cx={cx}
+            cy={node.y}
+            r={node.radius}
+          />
+        )
+      ))}
+    </svg>
+  )
+}
+
+function ModelField({ models = [] }) {
+  const items = models.slice(0, 5)
+  const max = Math.max(...items.map((item) => item.count), 1)
+  return (
+    <svg className="model-field" viewBox="0 0 260 150" aria-hidden="true">
+      {items.map((item, i) => {
+        const radius = 18 + (item.count / max) * 40
+        return (
+          <circle
+            key={`${item.name}-${i}`}
+            cx={72 + i * 36}
+            cy={96 - (item.count / max) * 36}
+            r={radius}
+            fill={i % 2 ? "#ff2f6a" : "#09090b"}
+          />
+        )
+      })}
+    </svg>
+  )
+}
+
+const TOKEN_SHARDS = [
+  { id: "n", x: "0px", y: "-120px", delay: "0ms" },
+  { id: "ne", x: "108px", y: "-78px", delay: "30ms" },
+  { id: "e", x: "140px", y: "6px", delay: "10ms" },
+  { id: "se", x: "100px", y: "90px", delay: "40ms" },
+  { id: "s", x: "0px", y: "124px", delay: "20ms" },
+  { id: "sw", x: "-104px", y: "86px", delay: "50ms" },
+  { id: "w", x: "-146px", y: "0px", delay: "15ms" },
+  { id: "nw", x: "-100px", y: "-82px", delay: "35ms" },
+]
+
+function RankMark({ list, name }) {
+  if (list === "harnesses") return <HarnessMark name={name} />
+  return <LanguageMark name={name} />
+}
+
+const HARNESS_ICONS = {
+  cursor: CursorIcon,
+  claude: ClaudeIcon,
+  codex: CodexIcon,
+  opencode: OpenCodeIcon,
+}
+
+function HarnessMark({ name }) {
+  const Icon = HARNESS_ICONS[name]
+  if (Icon) return <Icon className="provider-mark" aria-hidden="true" />
+  return (
+    <svg className="provider-mark" viewBox="0 0 28 28" aria-hidden="true">
+      <rect width="28" height="28" rx="8" fill="currentColor" />
+      <text x="14" y="18" textAnchor="middle" fontSize="12" fontWeight="800" fill="#fff">{(name || "?").slice(0, 1).toUpperCase()}</text>
+    </svg>
+  )
+}
+
+function LanguageMark({ name }) {
+  const raw = String(name || "").replace(/^\./, "")
+  const src = fileTypeIcon(raw)
+  if (src) return <img className="lang-mark" src={src} alt="" aria-hidden="true" />
+  const label = raw.slice(0, 5) || "?"
+  return (
+    <svg className="lang-mark" viewBox="0 0 32 36" aria-hidden="true">
+      <path d="M5 2h13l9 9v21a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#16141c" />
+      <path d="M18 2v9h9" fill="#fff" opacity="0.92" />
+      <text x="16" y="29" textAnchor="middle" fontSize={label.length > 4 ? 6 : label.length > 2 ? 7 : 10} fontWeight="800" fill="#fff">{label}</text>
+    </svg>
+  )
+}
+
+function Shapes({ kind, list, payload }) {
   if (kind === "poster") return <div className="shapes"><div className="dots" /></div>
+  if (kind === "sessions") {
+    return (
+      <div className="shapes" aria-hidden="true">
+        <YearTimeline months={payload.months} />
+      </div>
+    )
+  }
+  if (kind === "ranks" && list === "models") {
+    return (
+      <div className="shapes" aria-hidden="true">
+        <ModelField models={payload.models} />
+      </div>
+    )
+  }
   if (kind === "months" || kind === "tokens" || kind === "ranks") return null
   if (kind === "title" || kind === "busiest" || kind === "share" || kind === "empty") {
     return (
