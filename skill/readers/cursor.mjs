@@ -4,14 +4,14 @@ import { openDatabase, skillFromArgs } from "./common.mjs"
 
 const SKIP_MODELS = new Set(["default", "unknown"])
 
-export function readCursor({ statePath, trackingPath } = {}, year) {
+export function readCursor({ statePath, trackingPath, skipIds, collectIds } = {}, year) {
   const events = []
-  events.push(...readState(statePath, year))
+  events.push(...readState(statePath, year, { skipIds, collectIds }))
   events.push(...readTracking(trackingPath, year))
   return events
 }
 
-function readState(statePath, year) {
+function readState(statePath, year, { skipIds, collectIds } = {}) {
   if (!statePath || !fs.existsSync(statePath)) return []
   let db
   try {
@@ -42,9 +42,11 @@ function readState(statePath, year) {
     for (const [key, value] of composers) {
       const data = parseJson(value)
       if (!data) continue
+      const id = data.composerId || key.slice("composerData:".length)
+      if (skipIds?.has(id)) continue
       const at = parseTime(data.createdAt)
       if (!inYear(at, year)) continue
-      const id = data.composerId || key.slice("composerData:".length)
+      collectIds?.add(id)
       inYearIds.add(id)
       events.push({
         kind: "session",

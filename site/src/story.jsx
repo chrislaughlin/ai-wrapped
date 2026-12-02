@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import CursorIcon from "@lobehub/icons/es/Cursor/components/Mono.mjs"
+import GrokIcon from "@lobehub/icons/es/Grok/components/Mono.mjs"
 import ClaudeIcon from "@lobehub/icons/es/Claude/components/Color.mjs"
 import CodexIcon from "@lobehub/icons/es/Codex/components/Color.mjs"
 import OpenCodeIcon from "@lobehub/icons/es/OpenCode/components/Mono.mjs"
@@ -368,6 +369,7 @@ function RankMark({ list, name }) {
 
 const HARNESS_ICONS = {
   cursor: CursorIcon,
+  "grok-build": GrokIcon,
   claude: ClaudeIcon,
   codex: CodexIcon,
   opencode: OpenCodeIcon,

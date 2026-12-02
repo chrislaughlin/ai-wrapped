@@ -1,6 +1,6 @@
 ---
 name: ai-wrapped
-description: Build a shareable AI Wrapped from this machine's local OpenCode, Codex, Cursor, and Claude Code sessions. Use when the user wants their year in agents, a wrapped link, or a recap of sessions, models, skills, and tools.
+description: Build a shareable AI Wrapped from this machine's local OpenCode, Codex, Cursor, Grok Build, and Claude Code sessions. Use when the user wants their year in agents, a wrapped link, or a recap of sessions, models, skills, and tools.
 ---
 
 # AI Wrapped
@@ -40,6 +40,8 @@ node aggregate.mjs encode
 - OpenCode sessions, models, tokens, tools, skill names, project basenames, and line counts.
 - Codex rollouts, including zstd files: model, tokens, tool names, skill names, and the working-directory basename.
 - Cursor composer sessions (model, mode, line counts) plus tool and skill names counted from bubble transcripts. Transcript text is discarded while reading.
+- Grok Build agent sessions in `~/.grok/agent-host-daemon` and `~/.grok/agent-host-daemon-*`: project basename, tool names, and skill names. Transcript text is discarded while reading.
+- Cursor agent sessions still stored in `~/.cursor-agents` and `~/.cursor-agents-*`, for installs that have not moved to Grok Build. A session already counted from Cursor's composer database stays on the Cursor harness.
 - Claude Code `~/.claude/projects` transcripts when they exist.
 - File extensions from Cursor's code-tracking database.
 

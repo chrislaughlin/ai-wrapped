@@ -5,6 +5,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { finalizeStats } from "./wrapped.mjs"
 import { encodePayload } from "./encode.mjs"
+import { agentHostRoots, readAgentHosts } from "./readers/agent-host.mjs"
 import { readClaude } from "./readers/claude.mjs"
 import { readCodex } from "./readers/codex.mjs"
 import { readCursor } from "./readers/cursor.mjs"
@@ -28,10 +29,21 @@ try {
     }
     const paths = resolvePaths(args)
     const events = []
+    const claimed = new Set()
     const readers = [
       ["opencode", () => readOpenCode(paths.opencode, year)],
       ["codex", () => readCodex(paths.codex, year)],
-      ["cursor", () => readCursor({ statePath: paths.cursorState, trackingPath: paths.cursorTracking }, year)],
+      ["cursor", () => readCursor({
+        statePath: paths.cursorState,
+        trackingPath: paths.cursorTracking,
+        collectIds: claimed,
+      }, year)],
+      ["grok-build", () => {
+        const found = readAgentHosts(paths.grokRoots, "grok-build", year, claimed)
+        for (const id of found.ids) claimed.add(id)
+        return found.events
+      }],
+      ["cursor-agents", () => readAgentHosts(paths.cursorAgentRoots, "cursor", year, claimed).events],
       ["claude", () => readClaude(paths.claude, year)],
     ]
     for (const [name, read] of readers) {
@@ -65,11 +77,14 @@ function resolveBaseUrl(argv) {
 
 function resolvePaths(argv) {
   const home = os.homedir()
+  const discovered = agentHostRoots(home)
   return {
     opencode: argv.opencode || path.join(home, ".local", "share", "opencode", "opencode.db"),
     codex: argv.codex || path.join(home, ".codex"),
     cursorState: argv["cursor-state"] || cursorStatePath(home),
     cursorTracking: argv["cursor-tracking"] || path.join(home, ".cursor", "ai-tracking", "ai-code-tracking.db"),
+    grokRoots: argv.grok ? [path.resolve(argv.grok)] : discovered.grok,
+    cursorAgentRoots: argv["cursor-agents"] ? [path.resolve(argv["cursor-agents"])] : discovered.cursor,
     claude: argv.claude || path.join(home, ".claude", "projects"),
   }
 }

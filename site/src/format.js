@@ -1,6 +1,6 @@
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
-const HARNESSES = { cursor: "Cursor", opencode: "OpenCode", codex: "Codex", claude: "Claude" }
+const HARNESSES = { cursor: "Cursor", "grok-build": "Grok Build", opencode: "OpenCode", codex: "Codex", claude: "Claude" }
 
 export function formatNumber(value) {
   return new Intl.NumberFormat("en-US").format(Number(value) || 0)

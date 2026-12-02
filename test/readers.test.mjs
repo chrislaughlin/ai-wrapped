@@ -5,6 +5,7 @@ import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import test from "node:test"
 import { finalizeStats } from "../shared/wrapped.mjs"
+import { agentHostRoots, readAgentHost, readAgentHosts } from "../skill/readers/agent-host.mjs"
 import { readClaude } from "../skill/readers/claude.mjs"
 import { readCodex } from "../skill/readers/codex.mjs"
 import { readCursor } from "../skill/readers/cursor.mjs"
@@ -169,6 +170,106 @@ test("claude adapter reads tool uses and ignores an empty directory", () => {
   assert.equal(JSON.stringify(payload).includes("leak-tool"), false)
 })
 
+test("grok build sessions are counted and cursor-agents stays on the cursor harness", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "wrapped-hosts-"))
+  const grokRoot = path.join(home, ".grok", "agent-host-daemon")
+  const grokDev = path.join(home, ".grok", "agent-host-daemon-dev")
+  const cursorRoot = path.join(home, ".cursor-agents")
+  fs.mkdirSync(path.join(home, ".grok", "skills"), { recursive: true })
+  fs.mkdirSync(path.join(home, ".cursor-agents-dev"), { recursive: true })
+  const createdAt = new Date(2026, 8, 2, 23, 4).getTime()
+  writeAgentSession(grokRoot, "g1", {
+    at: createdAt,
+    project: "duplicate",
+    tool: "leak-tool",
+    secret,
+  })
+  writeAgentSession(grokRoot, "g-new", {
+    at: createdAt,
+    project: "movie-score",
+    tool: "Read",
+    skill: "review-security",
+    secret,
+  })
+  writeAgentSession(grokRoot, "g-old", {
+    at: new Date(2022, 1, 1).getTime(),
+    project: "ancient",
+    tool: "leak-tool",
+    secret,
+  })
+  writeAgentSession(grokDev, "sub1", {
+    at: createdAt,
+    project: "receipt-printer",
+    tool: "Shell",
+    secret,
+    subagent: true,
+  })
+  writeAgentSession(cursorRoot, "c-only", {
+    at: createdAt,
+    project: "kitchen-dashboard",
+    tool: "Grep",
+    secret,
+  })
+  writeAgentSession(cursorRoot, "g1", {
+    at: createdAt,
+    project: "duplicate",
+    tool: "leak-tool",
+    secret,
+  })
+
+  const roots = agentHostRoots(home)
+  assert.deepEqual(roots.grok.map((dir) => path.basename(dir)), ["agent-host-daemon", "agent-host-daemon-dev"])
+  assert.deepEqual(roots.cursor.map((dir) => path.basename(dir)), [".cursor-agents", ".cursor-agents-dev"])
+
+  const statePath = path.join(home, "state.vscdb")
+  const state = new DatabaseSync(statePath)
+  state.exec("CREATE TABLE cursorDiskKV (key TEXT, value TEXT)")
+  state.prepare("INSERT INTO cursorDiskKV VALUES (?, ?)").run("composerData:g1", JSON.stringify({
+    composerId: "g1",
+    createdAt,
+    modelConfig: { modelName: "composer-2" },
+    totalLinesAdded: 20,
+    totalLinesRemoved: 4,
+    text: secret,
+  }))
+  state.prepare("INSERT INTO cursorDiskKV VALUES (?, ?)").run("composerData:c2", JSON.stringify({
+    composerId: "c2",
+    createdAt,
+    modelConfig: { modelName: "composer-2" },
+    totalLinesAdded: 3,
+    text: secret,
+  }))
+  state.prepare("INSERT INTO cursorDiskKV VALUES (?, ?)").run("bubbleId:g1:b1", JSON.stringify({
+    toolFormerData: { name: "read_file_v2", rawArgs: JSON.stringify({ path: secret }) },
+    text: secret,
+  }))
+  state.close()
+
+  const claimed = new Set()
+  const cursorEvents = readCursor({ statePath, collectIds: claimed }, 2026)
+  const grok = readAgentHosts(roots.grok, "grok-build", 2026, claimed)
+  for (const id of grok.ids) claimed.add(id)
+  const cursorAgents = readAgentHosts(roots.cursor, "cursor", 2026, claimed)
+  const payload = finalizeStats([...cursorEvents, ...grok.events, ...cursorAgents.events], 2026)
+  const encoded = JSON.stringify(payload)
+  assert.equal(payload.sessions, 5)
+  assert.equal(payload.harnesses.find((item) => item.name === "cursor").count, 3)
+  assert.equal(payload.harnesses.find((item) => item.name === "grok-build").count, 2)
+  assert.equal(payload.projects.find((item) => item.name === "movie-score").count, 1)
+  assert.equal(payload.projects.some((item) => item.name === "duplicate"), false)
+  assert.equal(payload.projects.find((item) => item.name === "receipt-printer").count, 1)
+  assert.equal(payload.projects.find((item) => item.name === "kitchen-dashboard").count, 1)
+  assert.equal(payload.linesAdded, 23)
+  assert.equal(payload.models[0].name, "composer-2")
+  assert.equal(payload.skills[0].name, "review-security")
+  assert.ok(payload.tools.some((tool) => tool.name === "Shell"))
+  assert.ok(payload.tools.some((tool) => tool.name === "read_file_v2"))
+  assert.equal(encoded.includes(secret), false)
+  assert.equal(encoded.includes("leak-tool"), false)
+  assert.equal(encoded.includes("ancient"), false)
+  assert.deepEqual(readAgentHost(path.join(home, "missing"), "grok-build", 2026), { events: [], ids: new Set() })
+})
+
 test("a missing cursor schema returns an empty section", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wrapped-empty-"))
   const statePath = path.join(dir, "state.vscdb")
@@ -177,3 +278,25 @@ test("a missing cursor schema returns an empty section", () => {
   db.close()
   assert.deepEqual(readCursor({ statePath, trackingPath: path.join(dir, "nope.db") }, 2026), [])
 })
+
+function writeAgentSession(root, id, { at, project, tool, skill, secret, subagent = false }) {
+  const sessionDir = path.join(root, "sessions", id)
+  fs.mkdirSync(sessionDir, { recursive: true })
+  fs.writeFileSync(path.join(sessionDir, "meta.json"), JSON.stringify({
+    schemaVersion: 1,
+    sessionId: id,
+    createdAtMs: at,
+    title: secret,
+    workspacePaths: [`/Users/someone/${project}`],
+  }))
+  const transcript = subagent
+    ? path.join(root, "projects", "proj", "agent-transcripts", "parent", "subagents", `${id}.jsonl`)
+    : path.join(root, "projects", "proj", "agent-transcripts", id, `${id}.jsonl`)
+  fs.mkdirSync(path.dirname(transcript), { recursive: true })
+  const tools = [{ type: "tool_use", name: tool, input: { path: secret } }]
+  if (skill) tools.push({ type: "tool_use", name: "Skill", input: { name: skill, prompt: secret } })
+  fs.writeFileSync(transcript, [
+    JSON.stringify({ role: "user", message: { content: [{ type: "text", text: secret }] } }),
+    JSON.stringify({ role: "assistant", message: { content: [{ type: "text", text: secret }, ...tools] } }),
+  ].join("\n"))
+}
