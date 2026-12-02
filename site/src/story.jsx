@@ -9,6 +9,7 @@ import OpenCodeIcon from "@lobehub/icons/es/OpenCode/components/Mono.mjs"
 import { formatDay, formatDuration, formatHour, formatNumber, itemLabel, monthName, peakMonth, weekdayName } from "./format.js"
 import { posterColumns, slidesFor } from "../../shared/wrapped.mjs"
 import { fileTypeIcon } from "./file-types.js"
+import { cardImageName, shareCardImage } from "./share-card.js"
 
 const RANK_TONES = ["mint", "yellow", "lavender", "coral"]
 const PROMPT_LABELS = ["0–1", "2–3", "4–8", "9+"]
@@ -23,17 +24,28 @@ function rankUnit(list) {
 export function Story({ payload, sample = false, interactive = true, startAt = 0 }) {
   const slides = slidesFor(payload)
   const [index, setIndex] = useState(Math.min(startAt, slides.length - 1))
-  const [copied, setCopied] = useState(false)
-  const [shareFailed, setShareFailed] = useState(false)
+  const [shareState, setShareState] = useState("idle")
   const cardRef = useRef(null)
+  const busyRef = useRef(false)
+  const feedbackTimer = useRef(0)
   const slide = slides[index]
   const tone = toneFor(slide, index)
+  const label = shareLabel(slide.kind, interactive ? shareState : "idle")
+  const busy = interactive && shareState === "busy"
 
   useEffect(() => bindCardMotion(cardRef), [index])
+
+  useEffect(() => () => window.clearTimeout(feedbackTimer.current), [])
+
+  useEffect(() => {
+    setShareState("idle")
+    window.clearTimeout(feedbackTimer.current)
+  }, [index])
 
   useEffect(() => {
     if (!interactive) return undefined
     const onKey = (event) => {
+      if (busyRef.current) return
       if (event.key === "ArrowRight" || event.key === "ArrowDown") {
         event.preventDefault()
         setIndex((current) => Math.min(slides.length - 1, current + 1))
@@ -48,19 +60,43 @@ export function Story({ payload, sample = false, interactive = true, startAt = 0
   }, [interactive, slides.length])
 
   function go(next) {
+    if (busyRef.current) return
     setIndex(Math.max(0, Math.min(slides.length - 1, next)))
+  }
+
+  function showStatus(state) {
+    setShareState(state)
+    window.clearTimeout(feedbackTimer.current)
+    feedbackTimer.current = window.setTimeout(() => setShareState("idle"), 1600)
   }
 
   async function share(event) {
     event.stopPropagation()
-    const url = window.location.href
+    if (slide.kind === "share") {
+      try {
+        await navigator.clipboard.writeText(window.location.href)
+        showStatus("copied")
+      } catch {
+        setShareState("failed")
+      }
+      return
+    }
+    if (busyRef.current) return
+    const card = cardRef.current
+    if (!card) return
+    busyRef.current = true
+    setShareState("busy")
     try {
-      await navigator.clipboard.writeText(url)
-      setCopied(true)
-      setShareFailed(false)
-      window.setTimeout(() => setCopied(false), 1600)
+      const result = await shareCardImage(card, {
+        filename: cardImageName(payload.year, slide, index),
+        title: `AI Wrapped ${payload.year}`,
+      })
+      if (result === "saved") showStatus("saved")
+      else setShareState("idle")
     } catch {
-      setShareFailed(true)
+      setShareState("failed")
+    } finally {
+      busyRef.current = false
     }
   }
 
@@ -101,11 +137,13 @@ export function Story({ payload, sample = false, interactive = true, startAt = 0
           ) : null}
         </div>
         <div className={`card-body${slide.kind === "poster" ? " poster" : ""}`}>
-          <Slide payload={payload} slide={slide} copied={copied} shareFailed={shareFailed} onShare={share} interactive={interactive} />
+          <Slide payload={payload} slide={slide} shareState={shareState} label={label} busy={busy} onShare={share} interactive={interactive} />
         </div>
         {slide.kind === "share" ? null : (
           <div className="share-row">
-            {shareFailed ? <ShareFallback /> : <ShareButton interactive={interactive} copied={copied} onShare={share} />}
+            {shareState === "failed" ? <p className="share-note" role="status">Could not make the image</p> : null}
+            <ShareStatus state={shareState} />
+            <ShareButton interactive={interactive} label={label} busy={busy} onShare={share} />
           </div>
         )}
         {interactive ? (
@@ -119,7 +157,7 @@ export function Story({ payload, sample = false, interactive = true, startAt = 0
   )
 }
 
-function Slide({ payload, slide, copied, shareFailed, onShare, interactive }) {
+function Slide({ payload, slide, shareState, label, busy, onShare, interactive }) {
   if (slide.kind === "empty") {
     return (
       <>
@@ -278,10 +316,11 @@ function Slide({ payload, slide, copied, shareFailed, onShare, interactive }) {
   }
   return (
     <>
-      <h1 className="display enter">{payload.voice?.badge || "Share this story"}</h1>
+      <h1 className="display enter">{payload.voice?.badge || "Share my wrapped"}</h1>
       <p className="deck enter">The link carries the stats, not your prompts.</p>
-      <ShareButton interactive={interactive} copied={copied} onShare={onShare} />
-      {shareFailed ? <ShareFallback /> : null}
+      <ShareStatus state={shareState} />
+      <ShareButton interactive={interactive} label={label} busy={busy} onShare={onShare} />
+      {shareState === "failed" ? <ShareFallback /> : null}
     </>
   )
 }
@@ -304,12 +343,24 @@ function PromptBars({ buckets = [] }) {
   )
 }
 
-function ShareButton({ interactive, copied, onShare }) {
-  if (!interactive) return <span className="share-pill enter">Share this story</span>
+function shareLabel(kind, state) {
+  if (kind === "share") return state === "copied" ? "Copied" : "Share my wrapped"
+  if (state === "busy") return "Preparing…"
+  if (state === "saved") return "Saved"
+  return "Share this story"
+}
+
+function ShareStatus({ state }) {
+  const message = state === "copied" ? "Link copied" : state === "saved" ? "Image saved" : ""
+  return <span className="sr-only" role="status">{message}</span>
+}
+
+function ShareButton({ interactive, label, busy, onShare }) {
+  if (!interactive) return <span className="share-pill enter">{label}</span>
   return (
-    <button className="share-pill enter" type="button" onClick={onShare}>
+    <button className="share-pill enter" type="button" onClick={onShare} disabled={busy} aria-busy={busy}>
       <UploadIcon />
-      {copied ? "Copied" : "Share this story"}
+      {label}
     </button>
   )
 }
