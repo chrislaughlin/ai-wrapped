@@ -1,8 +1,8 @@
 import fs from "node:fs"
 import path from "node:path"
 import { decompress } from "../vendor/fzstd.mjs"
-import { cleanName, inYear, parseTime } from "../wrapped.mjs"
-import { parseLine, projectBase, skillFromArgs, walkFiles } from "./common.mjs"
+import { cleanName, durationMs, inYear, parseTime } from "../wrapped.mjs"
+import { parseLine, projectBase, skillFromArgs, walkFiles, wordsInContent } from "./common.mjs"
 
 export function readCodex(codexDir, year) {
   if (!codexDir) return []
@@ -28,10 +28,14 @@ function readRollout(file, year) {
 
   const draft = {
     at: null,
+    start: null,
+    end: null,
     model: "",
     project: "",
     tokensIn: 0,
     tokensOut: 0,
+    prompts: 0,
+    words: 0,
     tools: [],
     skills: [],
   }
@@ -39,6 +43,8 @@ function readRollout(file, year) {
     const row = parseLine(line)
     if (!row) continue
     const payload = row.payload && typeof row.payload === "object" ? row.payload : {}
+    noteSpan(draft, row.timestamp)
+    noteSpan(draft, payload.timestamp)
     if (row.type === "session_meta") {
       if (!draft.at) draft.at = parseTime(payload.timestamp)
       if (!draft.project) draft.project = projectBase(payload.cwd)
@@ -50,6 +56,12 @@ function readRollout(file, year) {
       if (usage) {
         draft.tokensIn = Number(usage.input_tokens) || 0
         draft.tokensOut = Number(usage.output_tokens) || 0
+      }
+    } else if (row.type === "response_item" && payload.type === "message" && payload.role === "user") {
+      const words = wordsInContent(payload.content)
+      if (words > 0) {
+        draft.prompts += 1
+        draft.words += words
       }
     } else if (row.type === "response_item") {
       const call = payload.type === "function_call" || payload.type === "custom_tool_call"
@@ -73,10 +85,25 @@ function readRollout(file, year) {
       project: draft.project,
       tokensIn: draft.tokensIn,
       tokensOut: draft.tokensOut,
+      prompts: draft.prompts,
+      words: draft.words,
+      ...spanOf(draft),
     },
     ...draft.tools.map((name) => ({ kind: "tool", name })),
     ...draft.skills.map((name) => ({ kind: "skill", name })),
   ]
+}
+
+function spanOf(draft) {
+  const ms = durationMs(draft.start, draft.end)
+  return ms == null ? {} : { durationMs: ms }
+}
+
+function noteSpan(draft, value) {
+  const at = parseTime(value)
+  if (!at) return
+  if (!draft.start || at < draft.start) draft.start = at
+  if (!draft.end || at > draft.end) draft.end = at
 }
 
 function modelOf(value) {

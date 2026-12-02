@@ -65,6 +65,12 @@ export const sampleWrapped = {
     { name: "swift", count: 44 },
     { name: "css", count: 28 },
   ],
+  sessionSize: {
+    duration: { sessions: 390, median: 18 * 60 * 1000, mean: 42 * 60 * 1000, max: 6 * 60 * 60 * 1000 },
+    tokens: { sessions: 310, median: 24000, mean: 66000, max: 980000 },
+    words: { sessions: 400, total: 186000, median: 320, mean: 465, max: 4200 },
+    prompts: { sessions: 400, total: 1640, median: 3, mean: 4, max: 28, buckets: [120, 160, 90, 30] },
+  },
 }
 
 export function cleanName(value, max = 48) {
@@ -105,6 +111,15 @@ export function parseTime(value) {
 
 export function inYear(date, year) {
   return date instanceof Date && date.getFullYear() === year
+}
+
+export function durationMs(start, end) {
+  const from = parseTime(start)
+  const to = parseTime(end)
+  if (!from || !to) return null
+  const ms = to.getTime() - from.getTime()
+  if (!Number.isFinite(ms) || ms <= 0) return null
+  return Math.round(ms)
 }
 
 export function dayKey(date) {
@@ -194,6 +209,9 @@ export function finalizeStats(events, year, voice) {
         linesRemoved: number(event.linesRemoved),
         tokensIn: number(event.tokensIn),
         tokensOut: number(event.tokensOut),
+        durationMs: optionalNumber(event.durationMs),
+        prompts: optionalNumber(event.prompts),
+        words: optionalNumber(event.words),
       })
       continue
     }
@@ -253,7 +271,54 @@ export function finalizeStats(events, year, voice) {
     payload.tokensIn = tokensIn
     payload.tokensOut = tokensOut
   }
+  const sessionSize = sessionSizeStats(sessions)
+  if (sessionSize) payload.sessionSize = sessionSize
   return payload
+}
+
+function sessionSizeStats(sessions) {
+  const size = {}
+  const duration = summarize(sessions.map((session) => session.durationMs).filter((value) => value != null))
+  const tokens = summarize(sessions.map((session) => session.tokensIn + session.tokensOut).filter((value) => value > 0))
+  const words = summarize(sessions.map((session) => session.words).filter((value) => value != null), true)
+  const promptValues = sessions.map((session) => session.prompts).filter((value) => value != null)
+  const prompts = summarize(promptValues, true)
+  if (duration) size.duration = duration
+  if (tokens) size.tokens = tokens
+  if (words) size.words = words
+  if (prompts) size.prompts = { ...prompts, buckets: promptBuckets(promptValues) }
+  return Object.keys(size).length ? size : null
+}
+
+function summarize(values, total = false) {
+  if (!values.length) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  const sum = sorted.reduce((left, right) => left + right, 0)
+  const stats = {
+    sessions: sorted.length,
+    median: median(sorted),
+    mean: Math.round(sum / sorted.length),
+    max: sorted[sorted.length - 1],
+  }
+  if (total) stats.total = sum
+  return stats
+}
+
+function median(sorted) {
+  const mid = Math.floor(sorted.length / 2)
+  if (sorted.length % 2) return sorted[mid]
+  return Math.round((sorted[mid - 1] + sorted[mid]) / 2)
+}
+
+function promptBuckets(values) {
+  const counts = [0, 0, 0, 0]
+  for (const value of values) {
+    if (value <= 1) counts[0] += 1
+    else if (value <= 3) counts[1] += 1
+    else if (value <= 8) counts[2] += 1
+    else counts[3] += 1
+  }
+  return counts
 }
 
 function modelName(value) {
@@ -275,6 +340,13 @@ function modelName(value) {
 function number(value) {
   const n = Number(value)
   if (!Number.isFinite(n) || n <= 0) return 0
+  return Math.round(n)
+}
+
+function optionalNumber(value) {
+  if (value == null || value === "") return null
+  const n = Number(value)
+  if (!Number.isFinite(n) || n < 0) return null
   return Math.round(n)
 }
 
@@ -339,6 +411,10 @@ function clone(value) {
 export function slidesFor(payload) {
   if (!payload || !payload.sessions) return [{ kind: "empty" }]
   const slides = [{ kind: "title" }, { kind: "sessions" }]
+  if (payload.sessionSize?.duration || payload.sessionSize?.tokens || payload.sessionSize?.words) {
+    slides.push({ kind: "size" })
+  }
+  if (payload.sessionSize?.prompts) slides.push({ kind: "prompts" })
   if (payload.busiestDay) slides.push({ kind: "busiest" })
   slides.push({ kind: "months" })
   if (payload.harnesses?.length) slides.push({ kind: "ranks", list: "harnesses", title: "Your harnesses" })

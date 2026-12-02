@@ -44,5 +44,10 @@ node aggregate.mjs encode
 - Cursor agent sessions still stored in `~/.cursor-agents` and `~/.cursor-agents-*`, for installs that have not moved to Grok Build. A session already counted from Cursor's composer database stays on the Cursor harness.
 - Claude Code `~/.claude/projects` transcripts when they exist.
 - File extensions from Cursor's code-tracking database.
+- Session size, when the store has it. `sessionSize` is omitted when none of these were measurable.
+  - `duration` is the span from the first timestamp to the last, in milliseconds (`median`, `mean`, `max`). OpenCode uses `time_updated`. Codex uses event timestamps. Cursor uses bubble timestamps. Grok Build uses `updatedAtMs`. Claude uses message timestamps. A single timestamp is not a length.
+  - `tokens` is the per-session total of input plus output (`median`, `mean`, `max`) for sessions that reported usage. Context-window snapshots are not counted.
+  - `words` counts words in human prompt text. The text is discarded after counting.
+  - `prompts` counts human turns that contain text. `total` is the year, and `median`, `mean`, and `max` are per session. `buckets` is four counts: 0–1, 2–3, 4–8, and 9+ prompts. Tool results, developer messages, and subagent transcripts are not human prompts.
 
 Gemini and Copilot are out of scope.

@@ -5,6 +5,7 @@ export {
   clampVoice,
   cleanName,
   dayKey,
+  durationMs,
   emptyWrapped,
   finalizeStats,
   inYear,

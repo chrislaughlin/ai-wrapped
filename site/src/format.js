@@ -6,6 +6,19 @@ export function formatNumber(value) {
   return new Intl.NumberFormat("en-US").format(Number(value) || 0)
 }
 
+export function formatDuration(ms) {
+  const n = Number(ms)
+  if (!Number.isFinite(n) || n <= 0) return ""
+  const minutes = Math.round(n / 60000)
+  if (minutes < 1) return "under a minute"
+  if (minutes < 60) return `${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  if (hours < 48) return rest ? `${hours} hr ${rest} min` : `${hours} hr`
+  const days = Math.max(2, Math.round(hours / 24))
+  return `${days} days`
+}
+
 export function formatHour(hour) {
   if (hour == null) return ""
   const suffix = hour >= 12 ? "pm" : "am"

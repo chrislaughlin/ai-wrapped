@@ -1,6 +1,6 @@
 import fs from "node:fs"
-import { cleanName, inYear, parseTime } from "../wrapped.mjs"
-import { openDatabase, skillFromArgs } from "./common.mjs"
+import { cleanName, durationMs, inYear, parseTime } from "../wrapped.mjs"
+import { countWords, openDatabase, skillFromArgs } from "./common.mjs"
 
 const SKIP_MODELS = new Set(["default", "unknown"])
 
@@ -38,7 +38,7 @@ function readState(statePath, year, { skipIds, collectIds } = {}) {
     }
 
     const inYearIds = new Set()
-    const events = []
+    const drafts = []
     for (const [key, value] of composers) {
       const data = parseJson(value)
       if (!data) continue
@@ -48,9 +48,8 @@ function readState(statePath, year, { skipIds, collectIds } = {}) {
       if (!inYear(at, year)) continue
       collectIds?.add(id)
       inYearIds.add(id)
-      events.push({
-        kind: "session",
-        harness: "cursor",
+      drafts.push({
+        id,
         at,
         model: cursorModel(data),
         linesAdded: Number(data.totalLinesAdded) || 0,
@@ -58,11 +57,14 @@ function readState(statePath, year, { skipIds, collectIds } = {}) {
       })
     }
 
+    const sizes = new Map()
+    const events = []
     for (const row of bubbles) {
       const composerId = composerIdFromBubble(row.key)
       if (!composerId || !inYearIds.has(composerId)) continue
       const data = parseJson(row.value)
       if (!data || typeof data !== "object") continue
+      noteCursorSize(sizes, composerId, data)
       const tool = data.toolFormerData
       if (!tool || typeof tool !== "object") continue
       const name = cleanName(tool.name)
@@ -72,6 +74,21 @@ function readState(statePath, year, { skipIds, collectIds } = {}) {
         const skill = skillFromArgs(tool.rawArgs || tool.params)
         if (skill) events.push({ kind: "skill", name: skill })
       }
+    }
+    for (const draft of drafts) {
+      const size = sizes.get(draft.id)
+      const length = size ? durationMs(size.start, size.end) : null
+      events.push({
+        kind: "session",
+        harness: "cursor",
+        at: draft.at,
+        model: draft.model,
+        linesAdded: draft.linesAdded,
+        linesRemoved: draft.linesRemoved,
+        prompts: size?.prompts || 0,
+        words: size?.words || 0,
+        ...(length == null ? {} : { durationMs: length }),
+      })
     }
     return events
   } catch {
@@ -110,6 +127,24 @@ function readTracking(trackingPath, year) {
   } finally {
     db.close()
   }
+}
+
+function noteCursorSize(sizes, id, data) {
+  let size = sizes.get(id)
+  if (!size) {
+    size = { prompts: 0, words: 0, start: null, end: null }
+    sizes.set(id, size)
+  }
+  const at = parseTime(data.createdAt)
+  if (at) {
+    if (!size.start || at < size.start) size.start = at
+    if (!size.end || at > size.end) size.end = at
+  }
+  if (Number(data.type) !== 1) return
+  const words = countWords(data.text)
+  if (!words) return
+  size.prompts += 1
+  size.words += words
 }
 
 function cursorModel(data) {

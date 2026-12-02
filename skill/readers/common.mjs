@@ -63,6 +63,25 @@ export function skillFromArgs(raw) {
   return typeof name === "string" ? cleanName(name) : ""
 }
 
+export function countWords(value) {
+  if (typeof value !== "string") return 0
+  const text = value.trim()
+  if (!text) return 0
+  return text.split(/\s+/).length
+}
+
+export function wordsInContent(content) {
+  if (typeof content === "string") return countWords(content)
+  if (!Array.isArray(content)) return 0
+  let words = 0
+  for (const block of content) {
+    if (!block || typeof block !== "object") continue
+    if (block.type !== "text" && block.type !== "input_text") continue
+    words += countWords(block.text)
+  }
+  return words
+}
+
 export function emitTool(events, name) {
   const tool = cleanName(name)
   if (!tool) return

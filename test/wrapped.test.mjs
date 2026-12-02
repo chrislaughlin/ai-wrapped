@@ -45,6 +45,36 @@ test("an empty year still encodes a single card", () => {
   assert.deepEqual(slidesFor(payload), [{ kind: "empty" }])
 })
 
+test("session size summarizes length, tokens, words, and prompts", () => {
+  const events = [
+    session("opencode", new Date(2026, 1, 1, 10), { durationMs: 60_000, tokensIn: 100, tokensOut: 20, prompts: 1, words: 40 }),
+    session("opencode", new Date(2026, 1, 2, 10), { durationMs: 180_000, tokensIn: 50, tokensOut: 10, prompts: 4, words: 80 }),
+    session("cursor", new Date(2026, 1, 3, 10), { prompts: 9, words: 10 }),
+    session("claude", new Date(2026, 1, 4, 10), {}),
+  ]
+  const payload = finalizeStats(events, 2026)
+  assert.equal(payload.sessionSize.duration.sessions, 2)
+  assert.equal(payload.sessionSize.duration.median, 120_000)
+  assert.equal(payload.sessionSize.duration.max, 180_000)
+  assert.equal(payload.sessionSize.tokens.sessions, 2)
+  assert.equal(payload.sessionSize.tokens.median, 90)
+  assert.equal(payload.sessionSize.words.total, 130)
+  assert.equal(payload.sessionSize.words.sessions, 3)
+  assert.equal(payload.sessionSize.prompts.total, 14)
+  assert.equal(payload.sessionSize.prompts.max, 9)
+  assert.deepEqual(payload.sessionSize.prompts.buckets, [1, 0, 1, 1])
+  const kinds = slidesFor(payload).map((slide) => slide.kind)
+  assert.equal(kinds[2], "size")
+  assert.equal(kinds[3], "prompts")
+})
+
+test("slides omit session size when a session did not report it", () => {
+  const payload = finalizeStats([
+    session("claude", new Date(2026, 0, 4, 11, 0), { project: "demo" }),
+  ], 2026)
+  assert.equal(payload.sessionSize, undefined)
+})
+
 test("slides omit empty skills and tokens", () => {
   const payload = finalizeStats([
     session("claude", new Date(2026, 0, 4, 11, 0), { project: "demo" }),
@@ -110,6 +140,7 @@ test("gzip round-trip keeps the sample story under the cap", async () => {
   const decoded = await decodeWrapped(url.split("#")[1])
   assert.equal(decoded.sessions, sampleWrapped.sessions)
   assert.equal(decoded.models.length, 5)
+  assert.equal(decoded.sessionSize.prompts.median, sampleWrapped.sessionSize.prompts.median)
   assert.equal(decoded.voice.roast, sampleWrapped.voice.roast)
 })
 

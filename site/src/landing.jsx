@@ -1,7 +1,7 @@
 import { sampleWrapped, slidesFor } from "../../shared/wrapped.mjs"
 import { Seal, Story } from "./story.jsx"
 
-const previewIndexes = [0, 1, 3, 5, 11]
+const previewIndexes = [0, 1, 5, 7, 13]
 
 export function Landing() {
   const slides = slidesFor(sampleWrapped)

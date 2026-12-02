@@ -4,11 +4,12 @@ import GrokIcon from "@lobehub/icons/es/Grok/components/Mono.mjs"
 import ClaudeIcon from "@lobehub/icons/es/Claude/components/Color.mjs"
 import CodexIcon from "@lobehub/icons/es/Codex/components/Color.mjs"
 import OpenCodeIcon from "@lobehub/icons/es/OpenCode/components/Mono.mjs"
-import { formatDay, formatHour, formatNumber, itemLabel, monthName, peakMonth, weekdayName } from "./format.js"
+import { formatDay, formatDuration, formatHour, formatNumber, itemLabel, monthName, peakMonth, weekdayName } from "./format.js"
 import { posterColumns, slidesFor } from "../../shared/wrapped.mjs"
 import { fileTypeIcon } from "./file-types.js"
 
 const RANK_TONES = ["mint", "yellow", "lavender", "coral"]
+const PROMPT_LABELS = ["0–1", "2–3", "4–8", "9+"]
 
 function rankUnit(list) {
   if (list === "harnesses" || list === "models" || list === "projects") return "sessions"
@@ -130,6 +131,41 @@ function Slide({ payload, slide, copied, shareFailed, onShare, interactive }) {
       </>
     )
   }
+  if (slide.kind === "size") {
+    const size = payload.sessionSize || {}
+    const rows = []
+    if (size.duration) rows.push([formatDuration(size.duration.median), "typical length"])
+    if (size.tokens) rows.push([formatNumber(size.tokens.median), "tokens, typical session"])
+    if (size.words) rows.push([formatNumber(size.words.median), "words you wrote"])
+    return (
+      <>
+        <h1 className="headline">A typical session</h1>
+        <ul className="size-stats">
+          {rows.map(([value, label]) => (
+            <li key={label}>
+              <strong>{value}</strong>
+              <span>{label}</span>
+            </li>
+          ))}
+        </ul>
+        {size.duration ? <p className="deck">The longest ran {formatDuration(size.duration.max)}.</p> : null}
+      </>
+    )
+  }
+  if (slide.kind === "prompts") {
+    const prompts = payload.sessionSize.prompts
+    return (
+      <>
+        <p className="display">{formatNumber(prompts.median)}</p>
+        <h1 className="headline">prompts in a typical session</h1>
+        <p className="deck">
+          {formatNumber(prompts.total)} prompts across {formatNumber(prompts.sessions)} sessions.
+          {prompts.max > 0 ? ` The longest thread took ${formatNumber(prompts.max)}.` : ""}
+        </p>
+        <PromptBars buckets={prompts.buckets} />
+      </>
+    )
+  }
   if (slide.kind === "sessions") {
     return (
       <>
@@ -242,6 +278,24 @@ function Slide({ payload, slide, copied, shareFailed, onShare, interactive }) {
       <ShareButton interactive={interactive} copied={copied} onShare={onShare} />
       {shareFailed ? <ShareFallback /> : null}
     </>
+  )
+}
+
+function PromptBars({ buckets = [] }) {
+  const counts = PROMPT_LABELS.map((_, index) => Number(buckets[index]) || 0)
+  const max = Math.max(...counts, 1)
+  return (
+    <ol className="prompt-bars" aria-label="Sessions by how many times you prompted">
+      {PROMPT_LABELS.map((label, index) => (
+        <li key={label}>
+          <span className="bar-track">
+            <span className="bar" style={{ height: counts[index] ? `${Math.max((counts[index] / max) * 100, 8)}%` : "0%" }} />
+          </span>
+          <span className="bar-count">{formatNumber(counts[index])}</span>
+          <span className="bar-label">{label}</span>
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -416,7 +470,7 @@ function Shapes({ kind, list, payload }) {
       </div>
     )
   }
-  if (kind === "months" || kind === "tokens" || kind === "ranks") return null
+  if (kind === "months" || kind === "tokens" || kind === "ranks" || kind === "size" || kind === "prompts") return null
   if (kind === "title" || kind === "busiest" || kind === "share" || kind === "empty") {
     return (
       <div className="shapes" aria-hidden="true">
@@ -458,6 +512,8 @@ export function Seal() {
 
 function toneFor(slide, index) {
   if (slide.kind === "sessions") return "yellow"
+  if (slide.kind === "size") return "mint"
+  if (slide.kind === "prompts") return "lavender"
   if (slide.kind === "months") return "coral"
   if (slide.kind === "poster") return "paper"
   if (slide.kind === "ranks") return RANK_TONES[index % RANK_TONES.length]

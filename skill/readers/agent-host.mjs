@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
-import { cleanName, inYear, parseTime } from "../wrapped.mjs"
-import { parseLine, projectBase, skillFromArgs, walkFiles } from "./common.mjs"
+import { cleanName, durationMs, inYear, parseTime } from "../wrapped.mjs"
+import { parseLine, projectBase, skillFromArgs, walkFiles, wordsInContent } from "./common.mjs"
 
 export function agentHostRoots(home) {
   return {
@@ -46,14 +46,23 @@ export function readAgentHost(root, harness, year, skipIds = new Set()) {
     if (skipIds.has(id)) continue
     const at = parseTime(meta.createdAtMs ?? meta.createdAt)
     if (!inYear(at, year)) continue
-    events.push({
+    const transcript = transcripts.get(id)
+    const found = transcript ? readTranscript(transcript) : null
+    const subagent = Boolean(transcript && transcript.includes(`${path.sep}subagents${path.sep}`))
+    const session = {
       kind: "session",
       harness,
       at,
       project: sessionProject(meta),
-    })
-    const transcript = transcripts.get(id)
-    if (transcript) events.push(...readTranscript(transcript))
+    }
+    const length = durationMs(meta.createdAtMs ?? meta.createdAt, meta.updatedAtMs ?? meta.updatedAt)
+    if (length != null) session.durationMs = length
+    if (found && !subagent) {
+      session.prompts = found.prompts
+      session.words = found.words
+    }
+    events.push(session)
+    if (found) events.push(...found.events)
   }
   return { events, ids }
 }
@@ -90,12 +99,21 @@ function readTranscript(file) {
   try {
     lines = fs.readFileSync(file, "utf8").split("\n")
   } catch {
-    return []
+    return { events: [], prompts: 0, words: 0 }
   }
   const events = []
+  let prompts = 0
+  let words = 0
   for (const line of lines) {
     const row = parseLine(line)
     if (!row) continue
+    if (row.role === "user") {
+      const counted = wordsInContent(row.message?.content ?? row.content)
+      if (counted > 0) {
+        prompts += 1
+        words += counted
+      }
+    }
     for (const block of contentBlocks(row)) {
       if (!block || block.type !== "tool_use") continue
       const name = cleanName(block.name)
@@ -107,7 +125,7 @@ function readTranscript(file) {
       }
     }
   }
-  return events
+  return { events, prompts, words }
 }
 
 function contentBlocks(row) {
