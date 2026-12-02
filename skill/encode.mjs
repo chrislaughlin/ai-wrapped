@@ -1,5 +1,5 @@
 import zlib from "node:zlib"
-import { COMPRESSED_LIMIT, clampVoice, trimPayload } from "../shared/wrapped.mjs"
+import { COMPRESSED_LIMIT, clampVoice, trimPayload } from "./wrapped.mjs"
 
 export function gzipSize(payload) {
   return zlib.gzipSync(Buffer.from(JSON.stringify(payload))).length

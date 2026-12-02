@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
-import { cleanName } from "../../shared/wrapped.mjs"
+import { cleanName } from "../wrapped.mjs"
 
 export function openDatabase(file) {
   return new DatabaseSync(file, { readOnly: true, timeout: 1500 })

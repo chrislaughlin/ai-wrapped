@@ -1,6 +1,5 @@
 import fs from "node:fs"
-import { cleanName } from "../../shared/wrapped.mjs"
-import { inYear, parseTime } from "../../shared/wrapped.mjs"
+import { cleanName, inYear, parseTime } from "../wrapped.mjs"
 import { emitTool, openDatabase, projectBase, skillFromArgs } from "./common.mjs"
 
 export function readOpenCode(dbPath, year) {

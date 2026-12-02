@@ -1,8 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { decompress } from "../vendor/fzstd.mjs"
-import { cleanName } from "../../shared/wrapped.mjs"
-import { inYear, parseTime } from "../../shared/wrapped.mjs"
+import { cleanName, inYear, parseTime } from "../wrapped.mjs"
 import { parseLine, projectBase, skillFromArgs, walkFiles } from "./common.mjs"
 
 export function readCodex(codexDir, year) {

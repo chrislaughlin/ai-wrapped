@@ -1,6 +1,6 @@
 import fs from "node:fs"
 import path from "node:path"
-import { cleanName, inYear, parseTime } from "../../shared/wrapped.mjs"
+import { cleanName, inYear, parseTime } from "../wrapped.mjs"
 import { parseLine, projectBase, skillFromArgs, walkFiles } from "./common.mjs"
 
 export function readClaude(projectsDir, year) {
