@@ -35,8 +35,8 @@ export function Landing() {
             <code className="command">npx skills add chrislaughlin/ai-wrapped</code>
           </li>
           <li>
-            <span className="step-no">2. Ask the agent</span>
-            <span>Tell it to run AI Wrapped. It counts the year, then writes a title, a roast, and a badge.</span>
+            <span className="step-no">2. Run the Skill</span>
+            <code className="command">/ai-wrapped</code>
           </li>
           <li>
             <span className="step-no">3. Open the link</span>
