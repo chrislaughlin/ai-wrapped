@@ -387,17 +387,6 @@ svg .drift { transform-box: fill-box; }
 }
 .enter,
 .enter-fade { opacity: 0; }
-@media (prefers-reduced-motion: reduce) {
-  .phone { transition: none; }
-  .token-bar, .token-shards { display: none; }
-  .enter,
-  .enter-fade,
-  .art-in { opacity: 1; }
-  .bloom,
-  .pop,
-  .prompt-bars .bar { transform: none; }
-  .draw { stroke-dashoffset: 0; }
-}
 
 .display {
   margin: 0;
@@ -811,4 +800,15 @@ svg .drift { transform-box: fill-box; }
 @media (max-width: 720px) {
   .landing-copy h1 { font-size: clamp(2.8rem, 14vw, 4.2rem); }
   .install { border-radius: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phone { transition: none; }
+  .token-bar, .token-shards { display: none; }
+  .enter,
+  .enter-fade,
+  .art-in { opacity: 1; }
+  .bloom,
+  .pop,
+  .prompt-bars .bar { transform: none; }
+  .draw { stroke-dashoffset: 0; }
 }
