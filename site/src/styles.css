@@ -769,6 +769,7 @@ svg .drift { transform-box: fill-box; }
   background: var(--black);
   color: white;
   border-radius: 28px;
+  margin-top: 28px;
   padding: 28px 28px 12px;
 }
 .install h2 {
