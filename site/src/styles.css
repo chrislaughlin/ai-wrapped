@@ -236,7 +236,7 @@ body:has(.stage.is-player) { overflow: hidden; }
 
 .display {
   margin: 0;
-  font-size: clamp(2.4rem, min(16cqh, 14cqw), 4.6rem);
+  font-size: clamp(2.2rem, min(15cqh, 12cqw), 4.2rem);
   font-weight: 800;
   line-height: 0.92;
   letter-spacing: -0.04em;
