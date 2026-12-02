@@ -17,15 +17,6 @@ export function Landing() {
         <p>Sessions, models, skills, and tools, folded into one story. The link carries the counts. Your prompts stay on the machine.</p>
         <a className="play" href="/results">Play the sample</a>
       </section>
-      <div className="phone-row">
-        {frames.map((index) => (
-          <a className="phone" href="/results" key={index} aria-label={`Play sample card ${index + 1}`}>
-            <div className="phone-screen">
-              <Story payload={sampleWrapped} sample interactive={false} startAt={index} />
-            </div>
-          </a>
-        ))}
-      </div>
       <section className="install">
         <h2>Run it on your sessions</h2>
         <ol>
@@ -44,6 +35,15 @@ export function Landing() {
           </li>
         </ol>
       </section>
+      <div className="phone-row">
+        {frames.map((index) => (
+          <a className="phone" href="/results" key={index} aria-label={`Play sample card ${index + 1}`}>
+            <div className="phone-screen">
+              <Story payload={sampleWrapped} sample interactive={false} startAt={index} />
+            </div>
+          </a>
+        ))}
+      </div>
     </main>
   )
 }
